@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c0e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Synchro">
+<title>Synchro</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="claude:search" content="Version téléphone de Synchro : un outil qui mesure le décalage entre le son et l'image d'une installation audiovisuelle. On filme une mire de synchro (flash rouge et bip) avec le téléphone, puis la page analyse la vidéo et indique le retard à régler. Interface sombre de régie avec un grand chiffre orange, un graphique par bip et des réglages de référence du téléphone. Aussi appelé test lip-sync ou mesure de décalage audio/vidéo.">
+<style>
+:root{color-scheme:dark;--bg:#0b0c0e;--panel:#15181b;--line:#2a2f35;--ink:#eef1f3;--mute:#929ba3;--acc:#ff8a1f;--accd:#3a2410;--red:#ff6b5e;--ok:#3ccf6e;--blue:#6cb6ff;--hl:#ffd84a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{background:#22272c;border:1px solid var(--line);border-radius:12px;min-height:48px;padding:0 16px;font-weight:600;cursor:pointer}
+button:disabled{opacity:.4}
+button:focus-visible,input:focus-visible,select:focus-visible,label.btn:focus-within{outline:2px solid var(--hl);outline-offset:2px}
+input[type=number],select{background:#0f1113;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:16px;min-height:44px}
+input[type=number]{width:96px;text-align:right;font-variant-numeric:tabular-nums}
+.wrap{max-width:640px;margin:0 auto;padding:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;align-items:center;gap:10px;padding:4px 0 14px}
+header i{width:12px;height:12px;border-radius:50%;background:var(--acc);box-shadow:0 0 12px var(--acc)}
+header b{font-size:22px;letter-spacing:-.01em}
+header small{margin-left:auto;color:var(--mute);font-size:13px}
+</style>
+<header><i></i><b>Synchro</b><small>mesure du décalage son / image</small></header>
+
+<style>
+#hero{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;display:grid;gap:14px}
+#hero svg{width:100%;max-width:260px;height:auto;margin:0 auto;display:block}
+#hero h1{margin:0;font-size:26px;line-height:1.15;text-align:center}
+#hero p{margin:0;color:var(--mute);text-align:center;font-size:15px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border-radius:14px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:#22272c;text-align:center;padding:0 10px;line-height:1.2}
+label.btn.acc{background:var(--acc);border-color:var(--acc);color:#1d0f00}
+label.btn input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#busy{display:none;gap:10px;text-align:center}
+#busy b{font-size:17px}
+.bar{height:8px;border-radius:4px;background:#22272c;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+body.busy #busy{display:grid}body.busy .actions,body.busy #heroIntro{display:none}
+body.has-result #heroIntro svg,body.has-result #heroIntro p{display:none}body.has-result #heroIntro h1{font-size:19px}
+</style>
+<section id="hero">
+  <div id="heroIntro">
+    <svg viewBox="0 0 260 150" aria-hidden="true">
+      <rect x="40" y="8" width="180" height="104" rx="8" fill="#eb141f"/>
+      <circle cx="130" cy="60" r="40" fill="none" stroke="#fff" stroke-width="5"/>
+      <line x1="130" y1="60" x2="130" y2="28" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
+      <circle cx="130" cy="60" r="6" fill="#fff"/>
+      <rect x="112" y="112" width="36" height="10" fill="#2a2f35"/>
+      <path d="M18 140 q8-14 16 0 t16 0 t16 0" fill="none" stroke="#ff8a1f" stroke-width="4" stroke-linecap="round"/>
+      <path d="M194 140 q8-14 16 0 t16 0 t16 0" fill="none" stroke="#ff8a1f" stroke-width="4" stroke-linecap="round"/>
+    </svg>
+    <h1>Filmez la mire, Synchro vous dit quel retard régler</h1>
+    <p style="margin-top:8px">Écran <b>et</b> enceinte dans la même vidéo, au moins 10 secondes, téléphone immobile.</p>
+  </div>
+  <div class="actions">
+    <label class="btn acc">Filmer la mire<input type="file" id="camIn" accept="video/*" capture="environment"></label>
+    <label class="btn">Choisir une vidéo<input type="file" id="fileIn" accept="video/*,.mov,.mp4,.m4v"></label>
+  </div>
+  <div id="busy">
+    <b id="busyTxt">Analyse…</b>
+    <div class="bar"><i id="busyBar"></i></div>
+    <span id="busyFile" style="color:var(--mute);font-size:13px;overflow-wrap:anywhere"></span>
+  </div>
+</section>
+
+<style>
+#result{display:none;margin-top:16px;gap:14px}
+body.has-result #result{display:grid}
+.verdict{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.verdict .lbl{font-size:14px;color:var(--mute);font-weight:600}
+.verdict .what{font-size:24px;font-weight:700;line-height:1.2;margin-top:2px}
+.verdict .num{font-size:clamp(64px,22vw,104px);font-weight:800;line-height:1;color:var(--acc);font-variant-numeric:tabular-nums;letter-spacing:-.03em;margin:10px 0 6px}
+.verdict .num small{font-size:.38em;font-weight:700;margin-left:6px;letter-spacing:0}
+.verdict .sub{font-size:15px;color:var(--mute)}
+.verdict.good .num{color:var(--ok)}.verdict.bad .num{color:var(--red)}
+.verdict .row2{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.verdict .row2 button{min-height:44px;font-size:15px;flex:1}
+.warn{display:grid;gap:8px}
+.warn div{display:flex;gap:10px;align-items:flex-start;background:#1f1710;border:1px solid #4a3216;border-radius:12px;padding:10px 12px;font-size:14.5px;line-height:1.45}
+.warn div::before{content:"!";flex:none;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#1d0f00;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}
+.warn div.info{background:#111820;border-color:#24384c}
+.warn div.info::before{content:"i";background:var(--blue);color:#06121f}
+.warn button{min-height:40px;font-size:14px;margin-top:8px;width:100%}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#111417;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.stat span{display:block;font-size:12.5px;color:var(--mute);font-weight:600}
+.stat b{font-size:19px;font-variant-numeric:tabular-nums}
+.stat small{display:block;font-size:12.5px;color:var(--mute)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.card h3{margin:0 0 4px;font-size:14px;color:var(--mute);font-weight:600}
+.card canvas{width:100%;display:block}
+</style>
+<section id="result">
+  <div class="verdict" id="verdict">
+    <div class="lbl" id="vLbl"></div>
+    <div class="what" id="vWhat"></div>
+    <div class="num" id="vNum"></div>
+    <div class="sub" id="vSub"></div>
+    <div class="row2"><button id="copy">Copier le résultat</button><button id="again">Réanalyser</button></div>
+  </div>
+  <div class="warn" id="warn"></div>
+  <div class="stats" id="stats"></div>
+  <div class="card" id="pairsCard"><h3>Décalage mesuré à chaque bip</h3><canvas id="cPairs" data-h="160"></canvas></div>
+  <div class="card" id="traceCard"><h3>Signal : flashs (blanc) et bips (orange)</h3><canvas id="cTrace" data-h="100"></canvas></div>
+  <p id="tech" style="margin:0;color:#6b737b;font-size:12.5px;text-align:center"></p>
+</section>
+
+<style>
+details{background:var(--panel);border:1px solid var(--line);border-radius:16px;margin-top:14px;padding:0 16px}
+summary{list-style:none;display:flex;align-items:center;min-height:56px;font-weight:700;font-size:17px;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(-45deg);transition:transform .15s}
+details[open] summary::after{transform:rotate(45deg)}
+.body{padding-bottom:16px}
+.seg{display:grid;grid-template-columns:1fr 1fr;margin:4px 0 10px}
+.seg button{border-radius:0;min-height:46px;font-size:15px;padding:0 6px}
+.seg button:first-child{border-radius:12px 0 0 12px}.seg button:last-child{border-radius:0 12px 12px 0;margin-left:-1px}
+.seg button.on{background:var(--accd);border-color:var(--acc);color:#fff;position:relative;z-index:1}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;border-bottom:1px solid var(--line)}
+.row .unit{display:flex;align-items:center;gap:6px;color:var(--mute)}
+.help{font-size:14px;color:var(--mute);margin:10px 0 0}
+.help b{color:var(--ink)}
+.refbtns{display:grid;gap:8px;margin-top:12px}
+ol{margin:4px 0 0;padding-left:22px}
+ol li{margin-bottom:10px}
+ol li b{color:var(--acc)}
+footer{text-align:center;color:#6b737b;font-size:13px;padding:26px 0 10px}
+</style>
+<details id="dSet" open>
+  <summary>Réglages</summary>
+  <div class="body">
+    <div class="seg" id="mode"><button data-v="film">Filmée (téléphone)</button><button data-v="direct">Enregistrement direct</button></div>
+    <div class="row"><span>Cadence de la mire</span>
+      <select id="cad">
+        <option value="0">Automatique</option><option value="24">24 im/s</option><option value="25">25 im/s</option>
+        <option value="30000/1001">29,97 im/s</option><option value="30">30 im/s</option><option value="50">50 im/s</option>
+        <option value="60000/1001">59,94 im/s</option><option value="60">60 im/s</option>
+      </select></div>
+    <div class="film-only">
+      <div class="row"><span>Distance enceinte → téléphone</span><span class="unit"><input type="number" id="dist" inputmode="decimal" min="0" max="200" step="0.1" value="0"> m</span></div>
+      <p class="help" id="distHelp"></p>
+      <div class="row"><span>Référence de ce téléphone</span><span class="unit"><input type="number" id="refMs" inputmode="decimal" step="0.1" value="0"> ms</span></div>
+      <div class="refbtns">
+        <button id="refSave" disabled>Utiliser la dernière mesure comme référence</button>
+        <button id="refZero">Remettre la référence à 0</button>
+      </div>
+      <p class="help">Ce téléphone ajoute son propre petit décalage (exposition et lecture du capteur). Filmez une fois la mire sur une installation <b>que vous savez synchro</b>, puis touchez « Utiliser la dernière mesure comme référence ». Ce réglage est gardé sur ce téléphone.</p>
+    </div>
+    <p class="help direct-only">Pour une vidéo issue d'une carte d'acquisition ou d'un enregistreur : pas de caméra, donc ni distance ni référence.</p>
+  </div>
+</details>
+
+<details id="dHow">
+  <summary>Comment mesurer</summary>
+  <div class="body">
+    <ol>
+      <li><b>Lire la mire</b> sur la source de l'installation, à sa cadence.</li>
+      <li><b>Filmer</b> l'écran au moins 10 s : téléphone immobile, mire entière dans le cadre, enceinte audible. Vidéo normale en 30 ou 60 im/s, <b>pas</b> le ralenti.</li>
+      <li><b>Indiquer la distance</b> enceinte → téléphone, ou se placer tout près de l'enceinte.</li>
+      <li><b>Lire la correction.</b> Mesure possible entre −500 et +500 ms.</li>
+    </ol>
+    <p class="help">Format conseillé : 1080p. Si une vidéo ne s'ouvre pas, réglez l'appareil photo en H.264 (sur iPhone : Réglages › Appareil photo › Formats › « Le plus compatible »).</p>
+  </div>
+</details>
+
+<footer>Développé avec Claude par Félix.D.</footer>
+</div>
+
+<canvas id="work" width="160" height="90" hidden></canvas>
+<script src="mp4box.all.min.js"></script>
+<script>
+// ===== Moteur d'analyse (extrait de analyse.js de Synchro Mac/PC) =====
+let SR = 48000;          // fréquence d'échantillonnage du son analysé (celle du fichier)
+const G = 4;
+// table vidéo → lumière linéaire (sRGB / BT.709 ≈ gamma 2,2)
+const LIN = new Float32Array(256).map((_, v) => Math.pow(v / 255, 2.2));
+const CANDIDATES = [24000 / 1001, 24, 25, 30000 / 1001, 30, 48, 50, 60000 / 1001, 60]; // cadences de mire possibles
+// Biquad passe-bande (RBJ), appliqué aller-retour → aucun retard de phase
+function bandpassZeroPhase(x, f0, q) {
+  const w0 = 2 * Math.PI * f0 / SR, al = Math.sin(w0) / (2 * q), a0 = 1 + al;
+  const b0 = al / a0, b2 = -al / a0, a1 = -2 * Math.cos(w0) / a0, a2 = (1 - al) / a0;
+  const pass = (src, dst, rev) => {
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    const n = src.length;
+    for (let k = 0; k < n; k++) {
+      const i = rev ? n - 1 - k : k, v = src[i];
+      const y = b0 * v + b2 * x2 - a1 * y1 - a2 * y2;
+      x2 = x1; x1 = v; y2 = y1; y1 = y; dst[i] = y;
+    }
+  };
+  const tmp = new Float32Array(x.length), out = new Float32Array(x.length);
+  pass(x, tmp, false); pass(tmp, out, true);
+  return out;
+}
+
+// Enveloppe RMS centrée (fenêtre ~1 ms)
+function envelope(x, win) {
+  const n = x.length, out = new Float32Array(n), h = win >> 1;
+  let acc = 0;
+  for (let i = 0; i < Math.min(n, h); i++) acc += x[i] * x[i];
+  for (let i = 0; i < n; i++) {
+    const a = i + h, r = i - h - 1;
+    if (a < n) acc += x[a] * x[a];
+    if (r >= 0) acc -= x[r] * x[r];
+    const cnt = Math.min(n - 1, i + h) - Math.max(0, i - h) + 1;
+    out[i] = Math.sqrt(Math.max(acc, 0) / cnt);
+  }
+  return out;
+}
+
+function median(a) { if (!a.length) return NaN; const s = [...a].sort((p, q) => p - q), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+function percentile(a, p) { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))]; }
+
+// ---------- Détection des bips ----------
+function findBeeps(x) {
+  const bp = bandpassZeroPhase(x, 1000, 4);
+  const env = envelope(bp, Math.round(SR * 0.001));
+  // niveau de référence : enveloppe max par tranche de 1 s
+  const maxima = [];
+  for (let i = 0; i < env.length; i += SR) { let m = 0; for (let j = i; j < Math.min(env.length, i + SR); j++) if (env[j] > m) m = env[j]; maxima.push(m); }
+  const ref = percentile(maxima, 0.8);
+  const sub = []; for (let j = 0; j < env.length; j += 97) sub.push(env[j]);
+  const floor = percentile(sub, 0.5);       // bruit de fond (le bip n'occupe que quelques % du temps)
+  const snrDb = 20 * Math.log10(ref / Math.max(floor, 1e-9));
+  if (!(ref > 0) || ref < floor * 3) return { beeps: [], level: ref, snrDb };
+  const thr = Math.max(ref * 0.25, floor * 2);
+  const beeps = [];
+  let i = 0;
+  const minGap = Math.round(SR * 0.3);
+  while (i < env.length) {
+    if (env[i] < thr) { i++; continue; }
+    // segment au-dessus du seuil (trous < 5 ms fusionnés)
+    let s = i, e = i, gap = 0;
+    while (i < env.length && gap < SR * 0.005) { if (env[i] >= thr) { e = i; gap = 0; } else gap++; i++; }
+    let pk = 0; for (let k = s; k <= e; k++) if (env[k] > pk) pk = env[k];
+    // on ne garde que le son direct : 50 % du pic, avec interpolation
+    const half = pk * 0.5;
+    let on = s; while (on > 0 && env[on] > half) on--; while (on < e && env[on + 1] < half) on++;
+    const onT = (on + (half - env[on]) / Math.max(1e-12, env[on + 1] - env[on])) / SR;
+    // fin du son direct : passage sous 50 % qui dure plus de 5 ms (les creux dus à l'écho sont ignorés)
+    let last = on + 1, below = 0, q = on + 1;
+    const lim = Math.min(env.length - 1, on + Math.round(SR * 0.08));
+    while (q < lim && below < SR * 0.005) { if (env[q] >= half) { last = q; below = 0; } else below++; q++; }
+    const offT = (last + (env[last] - half) / Math.max(1e-12, env[last] - env[last + 1])) / SR;
+    if (pk > ref * 0.3 && s > 0 && e < env.length - 1) beeps.push({ onset: onT, width: offT - onT, level: pk });
+    i = Math.max(i, e + minGap);
+  }
+  return { beeps, level: ref, snrDb };
+}
+
+// ---------- Détection des flashs ----------
+function rollingBase(sc, half) {
+  const n = sc.length, base = new Float32Array(n);
+  for (let i = 0; i < n; i++) base[i] = percentile(Array.from(sc.slice(Math.max(0, i - half), Math.min(n, i + half + 1))), 0.3);
+  return base;
+}
+
+// Instant du flash ramené au centre de l'image : chaque zone de l'image est exposée
+// à un instant différent (obturateur déroulant) ; on ajuste t = a + b·x + c·y et on prend x = y = ½.
+function centreTime(pts, cellEx, s, e, fallback) {
+  const rows = [];
+  let wmax = 0;
+  for (let j = 0; j < G * G; j++) {
+    let sw = 0, st = 0;
+    for (let k = s; k <= e; k++) { const v = cellEx[j][k]; sw += v; st += v * pts[k]; }
+    if (sw > 0) rows.push({ x: ((j % G) + 0.5) / G - 0.5, y: (Math.floor(j / G) + 0.5) / G - 0.5, t: st / sw, w: sw });
+    if (sw > wmax) wmax = sw;
+  }
+  const use = rows.filter((r) => r.w > wmax * 0.15);
+  if (use.length < 3) return fallback;
+  // moindres carrés pondérés 3×3
+  const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], B = [0, 0, 0];
+  for (const r of use) {
+    const v = [1, r.x, r.y];
+    for (let a = 0; a < 3; a++) { B[a] += r.w * v[a] * r.t; for (let b = 0; b < 3; b++) A[a][b] += r.w * v[a] * v[b]; }
+  }
+  const det = (m) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const D = det(A);
+  if (Math.abs(D) < 1e-9 * Math.pow(A[0][0], 3)) return fallback;    // zones alignées : pas d'ajustement possible
+  const M0 = A.map((row, i) => [B[i], row[1], row[2]]);
+  const a = det(M0) / D;
+  // garde-fou : la correction ne peut pas dépasser une demi-image
+  return Math.abs(a - fallback) < 0.06 ? a : fallback;
+}
+
+function findFlashes(pts, sc, cells) {
+  const n = sc.length;
+  if (n < 10) return { flashes: [], baseline: [] };
+  const dt = median(pts.slice(1).map((t, i) => t - pts[i]).filter((d) => d > 0)) || 1 / 30;
+  const half = Math.max(3, Math.round(0.6 / dt));
+  const base = rollingBase(Float32Array.from(sc), half);
+  const ex = sc.map((s, i) => Math.max(0, s - base[i]));
+  const cellEx = [];
+  for (let j = 0; j < G * G; j++) {
+    const col = Float32Array.from(cells, (c) => c[j]);
+    const b = rollingBase(col, half);
+    cellEx.push(col.map((v, i) => Math.max(0, v - b[i])));
+  }
+  const top = percentile(ex, 0.985);
+  const thr = Math.max(top * 0.3, 0.002);
+  const flashes = [];
+  let i = 0;
+  while (i < n) {
+    if (ex[i] < thr) { i++; continue; }
+    let s = i; while (i < n && ex[i] >= thr * 0.15) i++;
+    let e = i - 1;
+    // élargir d'une image de chaque côté (exposition partielle)
+    s = Math.max(0, s - 1); e = Math.min(n - 1, e + 1);
+    let sw = 0, st = 0, pk = 0;
+    for (let k = s; k <= e; k++) { sw += ex[k]; st += ex[k] * pts[k]; if (ex[k] > pk) pk = ex[k]; }
+    const complete = s > 0 && e < n - 1;
+    if (sw > 0 && complete && (pts[e] - pts[s]) < 0.25) {
+      const tg = st / sw;
+      flashes.push({ t: centreTime(pts, cellEx, s, e, tg), tGlobal: tg, strength: pk, frames: e - s + 1 });
+    }
+    i = Math.max(i, e + 1);
+    // ignorer ce qui suit de trop près (< 0,4 s)
+    while (i < n && pts[i] - pts[e] < 0.4) i++;
+  }
+  return { flashes, excess: ex, dt };
+}
+
+// Cadence de la mire déduite du spectre des bips : un bip de durée T a des zéros
+// à 1 kHz ± k/T. L'écho de la salle multiplie le spectre mais ne déplace pas ces zéros.
+function detectCadence(x, onsets) {
+  const segLen = Math.round(SR * 0.25), pre = Math.round(SR * 0.01);
+  const segs = onsets.map((t) => Math.round(t * SR) - pre).filter((i) => i >= 0 && i + segLen < x.length);
+  if (!segs.length) return { cadence: 0, confidence: 0 };
+  const power = (f) => {
+    let p = 0;
+    const w = 2 * Math.PI * f / SR;
+    for (const s0 of segs) {
+      let re = 0, im = 0;
+      for (let k = 0; k < segLen; k++) { const v = x[s0 + k]; re += v * Math.cos(w * k); im -= v * Math.sin(w * k); }
+      p += re * re + im * im;
+    }
+    return p;
+  };
+  const scores = CANDIDATES.map((c) => {
+    let num = 0, den = 0;
+    for (const k of [1, 2, 3]) {
+      num += power(1000 + k * c) + power(1000 - k * c);
+      den += power(1000 + (k + 0.5) * c) + power(1000 - (k + 0.5) * c);
+    }
+    return { c, r: num / Math.max(den, 1e-30) };
+  }).sort((a, b) => a.r - b.r);
+  const best = scores[0];
+  const other = scores.find((s) => Math.abs(s.c - best.c) > 0.1);   // 29,97 ≈ 30 : même famille
+  return { cadence: best.c, confidence: other ? other.r / Math.max(best.r, 1e-12) : 1 };
+}
+
+
+// Calcul du décalage à partir des données décodées (même code que l'appli Mac/PC)
+function compute(d, opts) {
+  SR = d.sr;
+  const audio = d.audio, info = d.info;
+  const { beeps, level, snrDb } = findBeeps(audio);
+  const { pts, scores, cells } = d;
+  const { flashes, excess, dt } = findFlashes(pts, scores, cells);
+  const det = detectCadence(audio, beeps.slice(0, 12).map((b) => b.onset));
+  // cadence de la mire : imposée ou déduite de la durée des bips
+  const cadence = opts.cadence > 0 ? opts.cadence : (det.cadence || 25);
+  const T = 1 / cadence;
+
+  // association bip ↔ flash le plus proche (ambiguïté à ± 1/2 s)
+  const pairs = [];
+  for (const b of beeps) {
+    const c = b.onset + T / 2;                // centre du bip
+    let best = null, bd = Infinity;
+    for (const f of flashes) { const d = c - f.t; if (Math.abs(d) < Math.abs(bd)) { bd = d; best = f; } }
+    if (best && Math.abs(bd) < 0.5) pairs.push({ t: best.t, raw: bd * 1000 });
+  }
+  // rejet des valeurs aberrantes
+  const med = median(pairs.map((p) => p.raw));
+  const mad = median(pairs.map((p) => Math.abs(p.raw - med))) || 0;
+  const lim = Math.max(3 * 1.4826 * mad, 6);
+  for (const p of pairs) p.ok = Math.abs(p.raw - med) <= lim;
+  const good = pairs.filter((p) => p.ok).map((p) => p.raw);
+  const mean = good.length ? good.reduce((a, b) => a + b, 0) / good.length : NaN;
+  const sd = good.length > 1 ? Math.sqrt(good.reduce((a, b) => a + (b - mean) ** 2, 0) / (good.length - 1)) : NaN;
+
+  // Enregistrement direct (carte d'acquisition, enregistreur) : chaque image couvre toute sa durée,
+  // son instant de référence est donc son milieu. Vidéo filmée : la constante de la caméra
+  // (exposition, lecture du capteur) est corrigée par la « référence » du téléphone.
+  const direct = opts.mode === 'direct';
+  const frameCorr = direct ? 500 / (1 / (dt || 1 / 25)) : 0;
+  const air = (!direct && opts.distance > 0 ? opts.distance / 343 * 1000 : 0);
+  const ref = direct ? 0 : (opts.reference || 0);
+  const offset = mean - frameCorr - air - ref;
+
+  return {
+    info, cadence, cadenceAuto: !(opts.cadence > 0), cadenceDetected: det.cadence, cadenceConfidence: det.confidence, cameraFps: dt ? 1 / dt : info.fps,
+    beeps: beeps.length, flashes: flashes.length, pairs, used: good.length,
+    raw: mean, median: med, sd, air, reference: ref, frameCorr, mode: direct ? 'direct' : 'film', offset,
+    audioLevelDb: level > 0 ? 20 * Math.log10(level * Math.SQRT2) : -Infinity,
+    snrDb,
+    // son électrique parfaitement propre (pas de bruit de salle ni d'écho) : c'est un fichier ou une capture, pas une vidéo filmée
+    looksDirect: snrDb > 70,
+    // pour le graphique de contrôle
+    trace: { pts, excess: Array.from(excess || []), beepTimes: beeps.map((b) => b.onset + T / 2), flashTimes: flashes.map((f) => f.t) },
+  };
+}
+
+</script>
+<script>
+{
+'use strict';
+const $ = (s) => document.querySelector(s);
+const nf = (v, d = 1) => Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const sgn = (v, d = 1) => (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v), d);
+const cadName = (c) => (Math.abs(c - Math.round(c)) > 0.01 ? nf(c, 2) : String(Math.round(c))) + ' im/s';
+const parseRate = (s) => { const [a, b] = String(s).split('/').map(Number); return b ? a / b : a; };
+const AW = 160;
+
+// ---------- Réglages gardés sur ce téléphone ----------
+const S = Object.assign({ mode: 'film', cad: '0', dist: 0, ref: 0 }, (() => { try { return JSON.parse(localStorage.getItem('synchro-tel') || '{}'); } catch (e) { return {}; } })());
+const save = () => { try { localStorage.setItem('synchro-tel', JSON.stringify(S)); } catch (e) {} };
+let file = null, data = null, last = null;
+
+function applyMode() {
+  document.querySelectorAll('#mode button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.mode));
+  document.querySelectorAll('.film-only').forEach((e) => { e.hidden = S.mode !== 'film'; });
+  document.querySelectorAll('.direct-only').forEach((e) => { e.hidden = S.mode !== 'direct'; });
+}
+const distHelp = () => { $('#distHelp').textContent = S.dist > 0 ? `Correction du trajet du son : ${nf(S.dist / 343 * 1000)} ms.` : '0 = pas de correction. Le son met environ 2,9 ms par mètre.'; };
+document.querySelectorAll('#mode button').forEach((b) => b.onclick = () => { S.mode = b.dataset.v; save(); applyMode(); recompute(); });
+$('#cad').value = S.cad; $('#cad').onchange = () => { S.cad = $('#cad').value; save(); recompute(); };
+$('#dist').value = S.dist; $('#dist').oninput = () => { S.dist = Math.max(0, parseFloat($('#dist').value) || 0); save(); distHelp(); recompute(); };
+$('#refMs').value = S.ref; $('#refMs').onchange = () => { S.ref = Math.round((parseFloat($('#refMs').value) || 0) * 10) / 10; save(); recompute(); };
+$('#refZero').onclick = () => { S.ref = 0; $('#refMs').value = 0; save(); recompute(); };
+$('#refSave').onclick = () => {
+  if (!last || last.mode !== 'film' || !isFinite(last.raw)) return;
+  S.ref = Math.round((last.raw - last.air) * 10) / 10; $('#refMs').value = S.ref; save(); recompute();
+};
+applyMode(); distHelp();
+
+const opts = () => ({ mode: S.mode, cadence: S.cad === '0' ? 0 : parseRate(S.cad), distance: S.mode === 'film' ? S.dist : 0, reference: S.mode === 'film' ? S.ref : 0 });
+function recompute() { if (data) { last = compute(data, opts()); show(last); } }
+
+// ---------- Choix de la vidéo ----------
+for (const id of ['#camIn', '#fileIn']) $(id).onchange = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) run(f); };
+$('#again').onclick = () => file && run(file);
+
+let stage = '';
+function progress(txt, p) { stage = txt.replace(/…$/, ''); $('#busyTxt').textContent = txt; if (p != null) $('#busyBar').style.width = Math.round(p * 100) + '%'; }
+
+async function run(f) {
+  file = f; data = null;
+  document.body.classList.add('busy');
+  $('#busyFile').textContent = f.name + ' · ' + nf(f.size / 1e6, 0) + ' Mo';
+  progress('Lecture de la vidéo…', 0);
+  try {
+    data = await decode(f, progress);
+    progress('Calcul…', 1);
+    await new Promise((r) => setTimeout(r, 30));
+    last = compute(data, opts());
+    show(last);
+  } catch (err) {
+    const m = err && (err.message || err.name) ? (err.message || err.name) : `Erreur inconnue (${stage || 'analyse'})`;
+    showError(m + (err && err.message ? '' : ''));
+    console.warn(err);
+  } finally {
+    document.body.classList.remove('busy');
+    document.body.classList.add('has-result');
+    $('#result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+// ---------- Décodage : MP4/MOV avec WebCodecs, sinon lecture par le lecteur vidéo ----------
+function scoreFrame(g, w, h) {
+  const px = g.getImageData(0, 0, w, h).data;
+  let s = 0; const c = new Float32Array(G * G);
+  for (let y = 0; y < h; y++) {
+    const cy = Math.min(G - 1, Math.floor(y * G / h)) * G;
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const r = LIN[px[i]], gg = LIN[px[i + 1]], b = LIN[px[i + 2]];
+      const d = r - (gg > b ? gg : b);
+      if (d > 0) { s += d; c[cy + Math.min(G - 1, Math.floor(x * G / w))] += d; }
+    }
+  }
+  return { s: s / (w * h), c };
+}
+
+function editOffset(trak, movieTs) {
+  // Décalage de la piste dû à sa liste d'édition (début de média, attente initiale)
+  let empty = 0, mediaStart = 0;
+  const el = trak && trak.edts && trak.edts.elst && trak.edts.elst.entries;
+  if (el && el.length) {
+    for (const e of el) {
+      if (e.media_time === -1 || e.media_time === 0xFFFFFFFF) empty += e.segment_duration / movieTs;
+      else { mediaStart = e.media_time; break; }
+    }
+  }
+  return { empty, mediaStart };
+}
+
+// Description du son AAC (AudioSpecificConfig). Dans les .mov QuickTime (iPhone), elle est rangée
+// dans une boîte « wave » que mp4box ne lit pas : on la cherche directement dans les octets du fichier.
+const AAC_RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
+function findASC(buf, entry, sr, ch) {
+  try { const d = entry.esds.esd.descs[0].descs[0].data; if (d && d.length) return new Uint8Array(d); } catch (e) {}
+  const u = new Uint8Array(buf), a = entry.start || 0, b = Math.min(u.length - 8, a + (entry.size || 0) + 64);
+  for (let i = a; i < b; i++) {
+    if (u[i] !== 0x65 || u[i + 1] !== 0x73 || u[i + 2] !== 0x64 || u[i + 3] !== 0x73) continue;   // 'esds'
+    let p = i + 8;                                                    // après 'esds' + version/flags
+    const desc = () => { const tag = u[p++]; let len = 0, k = 0, c; do { c = u[p++]; len = (len << 7) | (c & 0x7f); } while ((c & 0x80) && ++k < 4); return { tag, len }; };
+    let d = desc();
+    if (d.tag === 3) { p += 2; const fl = u[p++]; if (fl & 0x80) p += 2; if (fl & 0x40) p += u[p] + 1; if (fl & 0x20) p += 2; d = desc(); }
+    if (d.tag === 4) { p += 13; d = desc(); }
+    if (d.tag === 5 && d.len > 0 && d.len < 64) return u.slice(p, p + d.len);
+  }
+  // dernier recours : AAC-LC reconstruit à partir de la fréquence et du nombre de voies
+  const fi = Math.max(0, AAC_RATES.indexOf(sr));
+  return new Uint8Array([(2 << 3) | (fi >> 1), ((fi & 1) << 7) | ((ch || 2) << 3)]);
+}
+// Flux AAC « ADTS » (en-tête de 7 octets par paquet), que decodeAudioData sait lire partout
+function toADTS(samples, asc) {
+  const prof = Math.max(0, (asc[0] >> 3) - 1) & 3, fi = ((asc[0] & 7) << 1) | (asc[1] >> 7), ch = (asc[1] >> 3) & 15;
+  let n = 0; for (const s of samples) n += s.data.byteLength + 7;
+  const out = new Uint8Array(n); let p = 0;
+  for (const s of samples) {
+    const len = s.data.byteLength + 7;
+    out.set([0xFF, 0xF1, (prof << 6) | (fi << 2) | (ch >> 2), ((ch & 3) << 6) | (len >> 11), (len >> 3) & 0xFF, ((len & 7) << 5) | 0x1F, 0xFC], p);
+    out.set(new Uint8Array(s.data.buffer || s.data, s.data.byteOffset || 0, s.data.byteLength), p + 7);
+    p += len;
+  }
+  return out.buffer;
+}
+
+async function decode(f, prog) {
+  const isMp4 = /\.(mp4|mov|m4v|3gp)$/i.test(f.name) || /mp4|quicktime|3gpp/.test(f.type);
+  if (isMp4 && window.MP4Box && window.VideoDecoder) {
+    try { return await decodeWebCodecs(f, prog); }
+    catch (e) { if (e && e.fatal) throw e; console.warn('WebCodecs :', e); }
+  }
+  return await decodePlayback(f, prog);
+}
+
+async function decodeWebCodecs(f, prog) {
+  const buf = await f.arrayBuffer();
+  prog('Ouverture du fichier…', 0.03);
+  const mp4 = MP4Box.createFile();
+  let info = null;
+  const vSamples = [], aSamples = [];
+  mp4.onReady = (i) => { info = i; };
+  mp4.onError = (e) => { throw new Error('Fichier illisible : ' + e); };
+  buf.fileStart = 0;
+  mp4.appendBuffer(buf);
+  mp4.flush();
+  if (!info) throw new Error('Structure MP4 introuvable');
+  const vt = info.videoTracks[0], at = info.audioTracks[0];
+  if (!vt) {
+    const other = (info.tracks || []).find((t) => !info.audioTracks.includes(t));
+    const e = new Error(other ? `Format vidéo non lisible sur un téléphone (${other.codec || 'inconnu'}${/^ap[c4]/.test(other.codec || '') ? ', ProRes' : ''}). Filmez en H.264 ou HEVC, ou analysez ce fichier avec Synchro sur Mac/PC.` : "Ce fichier ne contient pas d'image.");
+    e.fatal = true; throw e;
+  }
+  if (!at) { const e = new Error('Ce fichier ne contient pas de son.'); e.fatal = true; throw e; }
+  mp4.onSamples = (id, user, samples) => { (id === vt.id ? vSamples : aSamples).push(...samples); };
+  mp4.setExtractionOptions(vt.id, null, { nbSamples: 100000 });
+  mp4.setExtractionOptions(at.id, null, { nbSamples: 100000 });
+  mp4.start(); mp4.flush();
+  const movieTs = info.timescale;
+  const vTrak = mp4.getTrackById(vt.id), aTrak = mp4.getTrackById(at.id);
+  const vE = editOffset(vTrak, movieTs), aE = editOffset(aTrak, movieTs);
+  // Comme ffmpeg : sans liste d'édition qui le compense, le retard des images B (première image affichée après 0) est retiré
+  let vMin = Infinity; for (const s of vSamples) if (s.cts < vMin) vMin = s.cts;
+  const vShift = Math.max(0, (vMin - vE.mediaStart) / vt.timescale);
+  const vTime = (cts) => (cts - vE.mediaStart) / vt.timescale + vE.empty - vShift;
+  const aTime = (cts) => (cts - aE.mediaStart) / at.timescale + aE.empty;
+  // Les décodeurs ramènent un horodatage négatif à 0 (amorce AAC) et décalent tout ce qui suit :
+  // on ajoute 10 s à tous les horodatages envoyés aux décodeurs, puis on les retire.
+  const BIAS = 10;
+
+  // ----- Image -----
+  const entry = vTrak.mdia.minf.stbl.stsd.entries[0];
+  const box = entry.avcC || entry.hvcC || entry.vpcC || entry.av1C;
+  let description;
+  if (box) { const ds = new DataStream(undefined, 0, DataStream.BIG_ENDIAN); box.write(ds); description = new Uint8Array(ds.buffer, 8); }
+  const config = { codec: vt.codec, codedWidth: vt.video.width, codedHeight: vt.video.height, description, hardwareAcceleration: 'no-preference' };
+  const sup = await VideoDecoder.isConfigSupported(config).catch(() => ({ supported: false }));
+  if (!sup.supported) throw new Error(`Format vidéo non lisible directement (${vt.codec})`);
+  const aw = AW, ah = Math.max(2, Math.round(AW * vt.video.height / vt.video.width));
+  const cv = $('#work'); cv.width = aw; cv.height = ah;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  const frames = [];
+  let decErr = null;
+  const dec = new VideoDecoder({
+    output: (fr) => {
+      try { g.drawImage(fr, 0, 0, aw, ah); const sc = scoreFrame(g, aw, ah); frames.push({ t: fr.timestamp / 1e6 - BIAS, s: sc.s, c: sc.c }); }
+      finally { fr.close(); }
+    },
+    error: (e) => { decErr = e; }
+  });
+  dec.configure(config);
+  const total = vSamples.length;
+  for (let i = 0; i < total; i++) {
+    if (decErr) throw decErr;
+    const s = vSamples[i];
+    dec.decode(new EncodedVideoChunk({ type: s.is_sync ? 'key' : 'delta', timestamp: Math.round((vTime(s.cts) + BIAS) * 1e6), duration: Math.round(1e6 * s.duration / s.timescale), data: s.data }));
+    while (dec.decodeQueueSize > 6) await new Promise((r) => setTimeout(r, 2));
+    if (i % 15 === 0) { prog('Recherche des flashs…', 0.05 + 0.8 * frames.length / total); await new Promise((r) => setTimeout(r, 0)); }
+  }
+  await dec.flush(); dec.close();
+  if (decErr) throw decErr;
+  frames.sort((a, b) => a.t - b.t);
+
+  // ----- Son : AudioDecoder (horodatage exact), sinon décodage global -----
+  prog('Lecture du son…', 0.9);
+  let audio = null, sr = at.audio.sample_rate, audioApprox = false, audioWay = '';
+  const aEntry = aTrak.mdia.minf.stbl.stsd.entries[0];
+  const isAAC = /^mp4a/.test(at.codec);
+  const asc = isAAC ? findASC(buf, aEntry, sr, at.audio.channel_count) : null;
+  const acodec = isAAC ? (/^mp4a\.40\.\d+/.test(at.codec) ? at.codec : 'mp4a.40.' + (asc[0] >> 3 || 2)) : at.codec;
+  if (window.AudioDecoder) {
+    try {
+      const acfg = { codec: acodec, sampleRate: sr, numberOfChannels: at.audio.channel_count, description: asc || undefined };
+      const asup = await AudioDecoder.isConfigSupported(acfg).catch(() => ({ supported: false }));
+      if (asup.supported) {
+        const lastS = aSamples[aSamples.length - 1];
+        const len = Math.ceil((aTime(lastS.cts + lastS.duration) + 0.1) * sr);
+        const out = new Float32Array(len);
+        let aerr = null;
+        const ad = new AudioDecoder({
+          output: (d) => {
+            try {
+              const n = d.numberOfFrames, ch = d.numberOfChannels, tmp = new Float32Array(n);
+              const start = Math.round((d.timestamp / 1e6 - BIAS) * d.sampleRate);
+              for (let c = 0; c < ch; c++) {
+                d.copyTo(tmp, { planeIndex: c, format: 'f32-planar' });
+                for (let k = 0; k < n; k++) { const p = start + k; if (p >= 0 && p < len) out[p] += tmp[k] / ch; }
+              }
+            } finally { d.close(); }
+          },
+          error: (e) => { aerr = e || new Error('erreur du décodeur audio'); }
+        });
+        ad.configure(acfg);
+        for (const s of aSamples) {
+          ad.decode(new EncodedAudioChunk({ type: 'key', timestamp: Math.round((aTime(s.cts) + BIAS) * 1e6), duration: Math.round(1e6 * s.duration / s.timescale), data: s.data }));
+          if (ad.decodeQueueSize > 50) await new Promise((r) => setTimeout(r, 1));
+        }
+        await ad.flush(); ad.close();
+        if (aerr) throw aerr;
+        audio = out; audioWay = 'AudioDecoder';
+      }
+    } catch (e) { console.warn('AudioDecoder :', e); audio = null; }
+  }
+  if (!audio && isAAC) {
+    // Sans décodeur audio : flux ADTS reconstruit, placé au début de la piste son
+    try {
+      const r = await decodeAudioAll(toADTS(aSamples, asc));
+      const start = Math.round(aTime(aSamples[0].cts) * r.sr);
+      const out = new Float32Array(Math.max(0, r.audio.length + start));
+      for (let k = 0; k < r.audio.length; k++) { const p = k + start; if (p >= 0) out[p] = r.audio[k]; }
+      audio = out; sr = r.sr; audioApprox = true; audioWay = 'ADTS';
+    } catch (e) { console.warn('ADTS :', e); }
+  }
+  if (!audio) {
+    try { const r = await decodeAudioAll(buf); audio = r.audio; sr = r.sr; audioApprox = true; audioWay = 'fichier'; }
+    catch (e) { throw new Error(`Son illisible sur ce navigateur (${at.codec}${asc ? '' : ''}).`); }
+  }
+  return {
+    pts: frames.map((x) => x.t), scores: frames.map((x) => x.s), cells: frames.map((x) => x.c), audio, sr, audioApprox, audioWay,
+    info: { width: vt.video.width, height: vt.video.height, fps: vt.nb_samples / (vt.duration / vt.timescale), duration: info.duration / info.timescale, codec: vt.codec, hasVideo: true, hasAudio: true }
+  };
+}
+
+async function decodeAudioAll(arrayBuf) {
+  const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const ctx = new AC(1, 48000, 48000);
+  const ab = await new Promise((res, rej) => { const fail = (e) => rej(e || new Error('décodage du son refusé')); const p = ctx.decodeAudioData(arrayBuf.slice(0), res, fail); if (p && p.then) p.then(res, fail); });
+  const n = ab.length, ch = ab.numberOfChannels, out = new Float32Array(n);
+  for (let c = 0; c < ch; c++) { const d = ab.getChannelData(c); for (let k = 0; k < n; k++) out[k] += d[k] / ch; }
+  return { audio: out, sr: ab.sampleRate };
+}
+
+// Solution de repli : lecture en temps réel par le lecteur vidéo du navigateur
+async function decodePlayback(f, prog) {
+  const v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.preload = 'auto';
+  const url = URL.createObjectURL(f); v.src = url;
+  try {
+    await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('Le téléphone ne sait pas lire cette vidéo. Réglez l\'appareil photo en H.264 (« Le plus compatible »).')); });
+    if (!v.requestVideoFrameCallback) throw new Error('Navigateur trop ancien : mettez à jour iOS ou Chrome.');
+    const aw = AW, ah = Math.max(2, Math.round(AW * v.videoHeight / v.videoWidth));
+    const cv = $('#work'); cv.width = aw; cv.height = ah;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    const frames = [];
+    const done = new Promise((res) => { v.onended = res; });
+    const cb = (now, meta) => {
+      g.drawImage(v, 0, 0, aw, ah); const sc = scoreFrame(g, aw, ah);
+      frames.push({ t: meta.mediaTime, s: sc.s, c: sc.c });
+      prog('Lecture en temps réel…', Math.min(0.9, meta.mediaTime / (v.duration || 1)));
+      v.requestVideoFrameCallback(cb);
+    };
+    v.requestVideoFrameCallback(cb);
+    await v.play();
+    await done;
+    frames.sort((a, b) => a.t - b.t);
+    prog('Lecture du son…', 0.92);
+    const r = await decodeAudioAll(await f.arrayBuffer());
+    return { pts: frames.map((x) => x.t), scores: frames.map((x) => x.s), cells: frames.map((x) => x.c), audio: r.audio, sr: r.sr, audioApprox: true, playback: true,
+      info: { width: v.videoWidth, height: v.videoHeight, fps: 0, duration: v.duration, hasVideo: true, hasAudio: true } };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+// ---------- Affichage ----------
+function showError(msg) {
+  const v = $('#verdict'); v.className = 'verdict bad';
+  $('#vLbl').textContent = 'Analyse impossible'; $('#vWhat').textContent = msg; $('#vNum').textContent = '';
+  $('#vSub').textContent = `Étape : ${stage || '—'} · décodeurs : vidéo ${window.VideoDecoder ? 'oui' : 'non'}, son ${window.AudioDecoder ? 'oui' : 'non'}, mp4box ${window.MP4Box ? 'oui' : 'non'}${file ? ' · ' + file.name : ''}`;
+  $('#warn').innerHTML = ''; $('#stats').innerHTML = ''; $('#pairsCard').hidden = true; $('#traceCard').hidden = true; $('#tech').textContent = '';
+}
+
+function show(r) {
+  const ok = isFinite(r.offset) && r.used >= 2;
+  const v = $('#verdict'), frame = 1000 / r.cadence;
+  if (!ok) {
+    v.className = 'verdict bad';
+    $('#vLbl').textContent = 'Mesure impossible';
+    $('#vWhat').textContent = !r.flashes ? 'Aucun flash trouvé dans l\'image' : !r.beeps ? 'Aucun bip de 1 kHz trouvé dans le son' : 'Flashs et bips ne correspondent pas';
+    $('#vNum').textContent = '';
+    $('#vSub').textContent = 'La mire doit être entière dans le cadre et l\'enceinte bien audible.';
+  } else {
+    const o = r.offset, a = Math.abs(o), tiny = a < 5;
+    v.className = 'verdict' + (tiny ? ' good' : '');
+    const imgs = `${nf(a / frame, 2)} image${a / frame >= 2 ? 's' : ''} à ${cadName(r.cadence)}`;
+    if (tiny) { $('#vLbl').textContent = 'Synchro correcte'; $('#vWhat').textContent = 'Rien à corriger'; $('#vSub').textContent = `Écart de ${sgn(o)} ms, moins de 5 ms.`; }
+    else if (o < 0) { $('#vLbl').textContent = 'Le son arrive avant l\'image'; $('#vWhat').textContent = 'Retarder le son de'; $('#vSub').textContent = `Soit ${imgs}.`; }
+    else { $('#vLbl').textContent = 'Le son arrive après l\'image'; $('#vWhat').textContent = 'Retarder l\'image de'; $('#vSub').textContent = `Ou avancer le son de ${nf(a)} ms si l'équipement le permet. Soit ${imgs}.`; }
+    $('#vNum').innerHTML = `${nf(a, a >= 100 ? 0 : 1)}<small>ms</small>`;
+  }
+  const st = [['Mesures retenues', `${r.used} / ${r.pairs.length}`, `${r.beeps} bips · ${r.flashes} flashs`]];
+  if (ok) {
+    st.push(['Dispersion', isFinite(r.sd) ? `± ${nf(r.sd)} ms` : '—', 'entre les bips']);
+    st.push(['Mire', cadName(r.cadence), r.cadenceAuto ? 'détectée' : 'choisie']);
+    st.push([r.mode === 'direct' ? 'Enregistrement' : 'Caméra', `${nf(r.cameraFps, 2)} im/s`, r.mode === 'direct' ? 'mode direct' : 'vidéo filmée']);
+    if (r.mode === 'film') {
+      st.push(['Mesure brute', `${sgn(r.raw)} ms`, '+ = son en retard']);
+      st.push(['Corrections', `${sgn(-(r.air + r.reference))} ms`, `distance ${sgn(-r.air)} · réf. ${sgn(-r.reference)}`]);
+    } else {
+      st.push(['Mesure brute', `${sgn(r.raw)} ms`, '+ = son en retard']);
+      st.push(['Correction', `${sgn(-r.frameCorr)} ms`, `demi-image à ${cadName(r.cameraFps)}`]);
+    }
+  }
+  $('#stats').innerHTML = st.map(([a, b, c]) => `<div class="stat"><span>${a}</span><b>${b}</b><small>${c}</small></div>`).join('');
+  const w = [];
+  if (ok) {
+    if (r.mode === 'film' && r.looksDirect) w.push(['', 'Son parfaitement propre (ni bruit de salle, ni écho) : c\'est sans doute un fichier ou une capture, pas une vidéo filmée.<button data-mode="direct">Analyser en enregistrement direct</button>']);
+    if (r.mode === 'direct' && r.snrDb < 55) w.push(['', 'Le son contient du bruit de salle ou de l\'écho : cette vidéo semble filmée.<button data-mode="film">Analyser en vidéo filmée</button>']);
+    if (r.beeps < 5) w.push(['', 'Peu de bips détectés : filmez plus longtemps ou rapprochez-vous de l\'enceinte.']);
+    if (r.flashes < 5) w.push(['', 'Peu de flashs détectés : la mire doit être entière et bien visible.']);
+    if (r.pairs.length && r.used / r.pairs.length < 0.7) w.push(['', `${r.pairs.length - r.used} mesures écartées : refaites une mesure pour confirmer.`]);
+    if (r.sd > 8) w.push(['', 'Mesures dispersées : téléphone immobile, pas de ralenti, rapprochez-vous de l\'enceinte.']);
+    if (Math.abs(r.raw) > 420) w.push(['', 'Décalage proche de ±500 ms : le bip pourrait être associé à la seconde voisine.']);
+    if (r.cadenceAuto && r.cadenceConfidence < 2.5) w.push(['', 'Cadence de la mire incertaine : choisissez-la dans les réglages.']);
+    if (data && data.playback) w.push(['info', 'Vidéo lue en temps réel (format non décodable directement) : précision un peu moindre.']);
+    if (data && data.audioApprox && r.mode === 'direct') w.push(['info', 'Le son a été décodé sans horodatage précis : en mode direct, quelques ms d\'écart sont possibles.']);
+    if (r.mode === 'film' && !r.reference && !r.looksDirect) w.push(['info', 'Aucune référence pour ce téléphone : le résultat inclut son petit décalage propre (souvent 10 à 30 ms). Voir Réglages.']);
+    if (r.mode === 'film' && !(r.air > 0) && !r.looksDirect) w.push(['info', 'Distance enceinte → téléphone non indiquée : le trajet du son (2,9 ms par mètre) est compté dans le résultat.']);
+  }
+  $('#warn').innerHTML = w.map(([c, t]) => `<div class="${c}"><span>${t}</span></div>`).join('');
+  $('#warn').querySelectorAll('button[data-mode]').forEach((b) => b.onclick = () => { S.mode = b.dataset.mode; save(); applyMode(); recompute(); });
+  $('#refSave').disabled = !(ok && r.mode === 'film');
+  $('#refSave').textContent = ok && r.mode === 'film' ? `Utiliser cette mesure comme référence (${sgn(Math.round((r.raw - r.air) * 10) / 10)} ms)` : 'Utiliser la dernière mesure comme référence';
+  $('#pairsCard').hidden = !ok; $('#traceCard').hidden = false;
+  drawPairs(r); drawTrace(r);
+  $('#tech').textContent = data ? `Décodage : image ${data.playback ? 'lecteur vidéo' : 'WebCodecs'} (${data.info.codec || '?'}) · son ${data.audioWay || 'lecteur'} · ${nf(data.sr / 1000, 1)} kHz` : '';
+}
+
+$('#copy').onclick = async () => {
+  if (!last) return;
+  const r = last, o = r.offset;
+  const t = isFinite(o) ? `Synchro — ${file ? file.name : ''}\n` + (Math.abs(o) < 5 ? `Synchro correcte (${sgn(o)} ms)` : o < 0 ? `Retarder le son de ${nf(-o)} ms` : `Retarder l'image de ${nf(o)} ms`) + `\nDécalage : ${sgn(o)} ms (± ${nf(r.sd)} ms, ${r.used} mesures, mire ${cadName(r.cadence)})` + (r.mode === 'direct' ? `\nEnregistrement direct : mesure brute ${sgn(r.raw)} ms, correction d'une demi-image ${sgn(-r.frameCorr)} ms` : '') : 'Mesure impossible';
+  try { await navigator.clipboard.writeText(t); $('#copy').textContent = 'Copié ✓'; } catch (e) { $('#copy').textContent = 'Copie refusée'; }
+  setTimeout(() => { $('#copy').textContent = 'Copier le résultat'; }, 1500);
+};
+
+// ---------- Graphiques ----------
+function prep(c) {
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth || 300, h = +c.dataset.h;
+  c.width = w * dpr; c.height = h * dpr; c.style.height = h + 'px';
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  return { g, w, h };
+}
+function clear(c) { prep(c); }
+function niceStep(x) { if (!(x > 0)) return 1; const p = Math.pow(10, Math.floor(Math.log10(x))), m = x / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
+const FONT = '12px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+function drawPairs(r) {
+  const { g, w, h } = prep($('#cPairs'));
+  const P = r.pairs; if (!P.length) return;
+  const corr = r.raw - r.offset, vals = P.map((p) => p.raw - corr);
+  const t0 = Math.min(...P.map((p) => p.t)), t1 = Math.max(...P.map((p) => p.t));
+  let lo = Math.min(...vals, r.offset), hi = Math.max(...vals, r.offset);
+  const pad = Math.max(4, (hi - lo) * 0.2); lo -= pad; hi += pad;
+  const L = 52, R = 8, T = 8, B = 22;
+  const X = (t) => L + (t1 > t0 ? (t - t0) / (t1 - t0) : 0.5) * (w - L - R);
+  const Y = (v) => T + (hi - v) / (hi - lo) * (h - T - B);
+  g.font = FONT; g.textBaseline = 'middle';
+  const step = niceStep((hi - lo) / 4);
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+    g.strokeStyle = Math.abs(v) < 1e-9 ? '#4a525b' : '#22272c'; g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(w - R, Y(v)); g.stroke();
+    g.fillStyle = '#929ba3'; g.textAlign = 'right'; g.fillText(sgn(v, step < 1 ? 1 : 0), L - 6, Y(v));
+  }
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  const ts = niceStep((t1 - t0) / 5 || 1);
+  for (let t = Math.ceil(t0 / ts) * ts; t <= t1 + 1e-9; t += ts) g.fillText(nf(t, ts < 1 ? 1 : 0) + ' s', X(t), h - B + 6);
+  if (isFinite(r.offset)) { g.strokeStyle = '#ff8a1f'; g.setLineDash([6, 5]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(L, Y(r.offset)); g.lineTo(w - R, Y(r.offset)); g.stroke(); g.setLineDash([]); }
+  P.forEach((p, i) => { g.fillStyle = p.ok ? '#ff8a1f' : '#59616a'; g.beginPath(); g.arc(X(p.t), Y(vals[i]), 4.5, 0, 7); g.fill(); });
+}
+function drawTrace(r) {
+  const { g, w, h } = prep($('#cTrace'));
+  const tr = r.trace, pts = tr.pts, ex = tr.excess; if (!pts.length) return;
+  const t0 = pts[0], t1 = pts[pts.length - 1] || 1, L = 12, R = 12, T = 6, B = 20;
+  const X = (t) => L + (t - t0) / (t1 - t0 || 1) * (w - L - R);
+  const mx = Math.max(...ex, 1e-9);
+  g.strokeStyle = '#ff8a1f'; g.lineWidth = 2;
+  for (const t of tr.beepTimes) { g.beginPath(); g.moveTo(X(t), T); g.lineTo(X(t), h - B); g.stroke(); }
+  g.strokeStyle = '#d8dde2'; g.lineWidth = 1.4; g.beginPath();
+  pts.forEach((t, i) => { const y = h - B - ex[i] / mx * (h - T - B - 2); i ? g.lineTo(X(t), y) : g.moveTo(X(t), y); }); g.stroke();
+  g.fillStyle = '#929ba3'; g.font = FONT; g.textAlign = 'center'; g.textBaseline = 'top';
+  const ts = niceStep((t1 - t0) / 6 || 1);
+  for (let t = Math.ceil(t0 / ts) * ts; t <= t1; t += ts) g.fillText(nf(t, 0) + ' s', X(t), h - B + 5);
+}
+const ro = new ResizeObserver(() => { if (last && document.body.classList.contains('has-result')) { drawPairs(last); drawTrace(last); } });
+ro.observe($('#result'));
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>
