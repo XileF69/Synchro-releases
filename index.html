@@ -7,9 +7,6 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Synchro">
 <title>Synchro</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="claude:search" content="Version téléphone de Synchro : un outil qui mesure le décalage entre le son et l'image d'une installation audiovisuelle. On filme une mire de synchro (flash rouge et bip) avec le téléphone, puis la page analyse la vidéo et indique le retard à régler. Interface sombre de régie avec un grand chiffre orange, un graphique par bip et des réglages de référence du téléphone. Aussi appelé test lip-sync ou mesure de décalage audio/vidéo.">
 <style>
 :root{color-scheme:dark;--bg:#0b0c0e;--panel:#15181b;--line:#2a2f35;--ink:#eef1f3;--mute:#929ba3;--acc:#ff8a1f;--accd:#3a2410;--red:#ff6b5e;--ok:#3ccf6e;--blue:#6cb6ff;--hl:#ffd84a}
@@ -47,8 +44,6 @@ label.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-hei
 label.btn.acc{background:var(--acc);border-color:var(--acc);color:#1d0f00}
 label.btn input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .actions{grid-template-columns:1fr}
-label.btn.small{min-height:48px;font-weight:600;font-size:15px;flex-direction:column;gap:0;background:transparent}
-label.btn.small span{font-size:12.5px;color:var(--mute);font-weight:500}
 .howto{margin:0;padding-left:22px;font-size:15px;color:var(--mute)}
 .howto b{color:var(--ink)}
 body.busy .howto,body.has-result .howto{display:none}
@@ -79,7 +74,6 @@ body.has-result #heroIntro svg,body.has-result #heroIntro p{display:none}body.ha
   </ol>
   <div class="actions">
     <label class="btn acc wide">Choisir la vidéo<input type="file" id="fileIn" accept="video/*,.mov,.mp4,.m4v"></label>
-    <label class="btn small">Filmer depuis la page <span>qualité réduite, 30 i/s</span><input type="file" id="camIn" accept="video/*" capture="environment"></label>
   </div>
   <div id="busy">
     <b id="busyTxt">Analyse…</b>
@@ -174,9 +168,35 @@ footer{text-align:center;color:#6b737b;font-size:13px;padding:26px 0 10px}
         <button id="refSave" disabled>Utiliser la dernière mesure comme référence</button>
         <button id="refZero">Remettre la référence à 0</button>
       </div>
-      <p class="help">Ce téléphone ajoute son propre petit décalage (exposition et lecture du capteur). Filmez une fois la mire sur une installation <b>que vous savez synchro</b>, puis touchez « Utiliser la dernière mesure comme référence ». Ce réglage est gardé sur ce téléphone.</p>
+      <p class="help" id="refInfo"></p>
+      <p class="help">Ce téléphone ajoute son propre petit décalage (exposition et lecture du capteur). Le plus simple : <b>« Étalonner ce téléphone (claps) »</b> plus bas. Ou filmez la mire sur une installation <b>que vous savez synchro</b>, puis touchez « Utiliser la dernière mesure comme référence ». Ce réglage est gardé sur ce téléphone.</p>
     </div>
     <p class="help direct-only">Pour une vidéo issue d'une carte d'acquisition ou d'un enregistreur : pas de caméra, donc ni distance ni référence.</p>
+  </div>
+</details>
+
+<details id="dClap">
+  <summary>Étalonner ce téléphone (claps)</summary>
+  <div class="body">
+    <p class="help" style="margin-top:0">Chaque téléphone enregistre le son un peu en avance ou en retard sur l'image (souvent 10 à 30 ms). Les claps mesurent ce décalage <b>sans installation de référence</b> : le bruit du clap et l'image des mains qui se touchent ont lieu au même instant. À faire <b>une fois</b>, puis à refaire si vous changez de réglage vidéo.</p>
+    <p class="help"><b>1. Préparer</b></p>
+    <ol>
+      <li>Appli Appareil photo, mode <b>Vidéo</b> (pas Ralenti ni Cinématique), <b>même réglage que pour vos mesures</b>, de préférence <b>1080p à 60 i/s</b>.</li>
+      <li>Téléphone sur un <b>support fixe</b>, à environ <b>30 cm</b> de vos mains, endroit calme et bien éclairé.</li>
+      <li>Cadrez pour que les mains se rejoignent <b>au centre de l'image</b>.</li>
+    </ol>
+    <p class="help"><b>2. Filmer</b></p>
+    <ol>
+      <li>Lancez l'enregistrement, attendez 2 s.</li>
+      <li>Faites une <b>quinzaine de claps nets</b>, environ un par seconde : mains ouvertes qui arrivent <b>vite et de côté</b>, paume contre paume.</li>
+      <li>Après chaque clap, <b>gardez les mains jointes ≈ 1 s</b> sans bouger, puis écartez-les lentement.</li>
+      <li>Pas de parole ni de musique. Arrêtez l'enregistrement.</li>
+    </ol>
+    <p class="help"><b>3. Analyser</b></p>
+    <label class="btn acc wide" id="clapLbl" style="margin-top:10px">Choisir la vidéo des claps<input type="file" id="clapIn" accept="video/*,.mov,.mp4,.m4v"></label>
+    <div id="clapRes" class="help" hidden style="background:#101316;border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--ink)"></div>
+    <div class="refbtns"><button id="clapUse" hidden>Utiliser comme référence</button></div>
+    <p class="help">La référence est ensuite retirée de chaque mesure en mode « Filmée ». Filmez la mire avec le même réglage de caméra. Un bon étalonnage retient au moins 10 claps avec un écart inférieur à 2 ms ; sinon, recommencez.</p>
   </div>
 </details>
 
@@ -184,8 +204,9 @@ footer{text-align:center;color:#6b737b;font-size:13px;padding:26px 0 10px}
   <summary>Comment mesurer</summary>
   <div class="body">
     <ol>
+      <li><b>Une seule fois</b> : étalonner ce téléphone avec des claps (section « Étalonner ce téléphone »).</li>
       <li><b>Lire la mire</b> sur la source de l'installation, à sa cadence.</li>
-      <li><b>Filmer</b> avec l'appli Appareil photo (pas depuis la page, dont la qualité est réduite) au moins 10 s : téléphone immobile, mire entière dans le cadre, enceinte audible. Vidéo normale en <b>1080p à 60 i/s</b> (iPhone : Réglages › Appareil photo › Enregistrement vidéo), <b>pas</b> le ralenti. Lancez la mire 3 secondes avant de filmer.</li>
+      <li><b>Filmer</b> avec l'appli Appareil photo au moins 10 s : téléphone immobile, mire entière dans le cadre, enceinte audible. Vidéo normale en <b>1080p à 60 i/s</b> (iPhone : Réglages › Appareil photo › Enregistrement vidéo), <b>pas</b> le ralenti. Lancez la mire 3 secondes avant de filmer.</li>
       <li><b>Indiquer la distance</b> enceinte → téléphone, ou se placer tout près de l'enceinte.</li>
       <li><b>Lire la correction.</b> Pour plus de sûreté, faites 3 prises : Synchro en affiche la moyenne. Mesure possible entre −500 et +500 ms.</li>
     </ol>
@@ -695,6 +716,106 @@ function compute(d, opts) {
   };
 }
 
+// ---------- Étalonnage du téléphone par claps ----------
+// On filme une quinzaine de claps nets, mains au centre de l'image, en les gardant jointes un instant.
+// Son : début de chaque claquement (passe-haut 2 kHz, mi-hauteur de la montée).
+// Image : mouvement entre images successives ; au contact, les mains s'arrêtent net. Le contact a lieu
+// entre le milieu de pose de la dernière image « en mouvement » et celui de l'image suivante, immobile ;
+// on prend le milieu. Chaque clap tombe à un endroit différent entre deux images du téléphone, donc la
+// moyenne sur 15 claps est précise. Écart moyen son − image = décalage propre au téléphone (sa référence).
+function highpassZeroPhase(x, f0) {
+  const w0 = 2 * Math.PI * f0 / SR, al = Math.sin(w0) / (2 * Math.SQRT1_2), cs = Math.cos(w0), a0 = 1 + al;
+  const b0 = (1 + cs) / 2 / a0, b1 = -(1 + cs) / a0, b2 = (1 + cs) / 2 / a0, a1 = -2 * cs / a0, a2 = (1 - al) / a0;
+  const pass = (src, dst, rev) => {
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0; const n = src.length;
+    for (let k = 0; k < n; k++) {
+      const i = rev ? n - 1 - k : k, v = src[i];
+      const y = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+      x2 = x1; x1 = v; y2 = y1; y1 = y; dst[i] = y;
+    }
+  };
+  const t = new Float32Array(x.length), o = new Float32Array(x.length);
+  pass(x, t, false); pass(t, o, true);
+  return o;
+}
+
+function findClaps(x) {
+  const env = envelope(highpassZeroPhase(x, 2000), Math.max(3, Math.round(SR * 0.0005)));
+  const sub = []; for (let j = 0; j < env.length; j += 97) sub.push(env[j]);
+  const floor = Math.max(percentile(sub, 0.5), 1e-7);
+  let gmax = 0; for (const v of env) if (v > gmax) gmax = v;
+  const thr = Math.max(floor * 20, gmax * 0.08);
+  const out = [], gap = Math.round(SR * 0.35), edge = Math.round(SR * 0.3);
+  for (let i = edge; i < env.length - edge; i++) {
+    if (env[i] < thr) continue;
+    let pk = i; for (let q = i; q < Math.min(env.length, i + Math.round(SR * 0.03)); q++) if (env[q] > env[pk]) pk = q;
+    const half = env[pk] * 0.5;
+    let on = pk; while (on > 0 && env[on - 1] >= half) on--;
+    const t = (on - 1 + (half - env[on - 1]) / Math.max(1e-12, env[on] - env[on - 1])) / SR;
+    out.push({ t, level: env[pk] / floor });
+    i = pk + gap;
+  }
+  return out;
+}
+
+function computeClaps(d) {
+  SR = d.sr;
+  const { pts, lum, w, h } = d, n = pts.length;
+  const claps = findClaps(d.audio);
+  // mouvement entre images successives (et sa position verticale, pour vérifier le centrage)
+  const M = new Float32Array(n), MY = new Float32Array(n);
+  for (let k = 1; k < n; k++) {
+    const a = lum[k], b = lum[k - 1]; let s = 0, sy = 0;
+    for (let p = 0; p < w * h; p++) { const dd = Math.abs(a[p] - b[p]); if (dd > 2.5) { s += dd; sy += dd * Math.floor(p / w); } }
+    M[k] = s / (w * h); MY[k] = s ? sy / s / h : 0.5;
+  }
+  const base = percentile(Array.from(M), 0.5);
+  const dt = median(pts.slice(1).map((t, i) => t - pts[i]).filter((x) => x > 0)) || 1 / 30;
+  const res = [];
+  for (const c of claps) {
+    // fenêtre : contact visuel entre 150 ms avant et 80 ms après le son
+    let best = null;
+    for (let j = 2; j < n - 1; j++) {
+      if (pts[j] < c.t - 0.15 || pts[j] > c.t + 0.08) continue;
+      const mv = M[j], after = M[j + 1];
+      if (mv < Math.max(3 * base, 0.15)) continue;
+      if (after > 0.35 * mv) continue;            // l'image suivante doit être quasi immobile
+      const drop = mv - after;
+      if (!best || drop > best.drop) best = { j, drop, y: MY[j] };
+    }
+    if (!best) continue;
+    // Le mouvement entre deux images est proportionnel au chemin parcouru. Le flou de pose arrondit l'arrêt,
+    // mais symétriquement : le contact est l'instant où le trajet prolongé (vitesse et accélération des
+    // intervalles qui précèdent, non touchés par le flou) atteint la position finale des mains.
+    const m = (k) => (k > 0 && k < n ? Math.max(0, M[k] - base) : 0);
+    const L = m(best.j + 1) > 0.03 * m(best.j) ? best.j + 1 : best.j;   // dernier intervalle en mouvement
+    const k0 = L - 2;                                                   // dernière image sûrement avant le contact
+    if (k0 < 2 || L + 2 >= n) continue;
+    const dtk = pts[k0] - pts[k0 - 1];
+    const R = m(L - 1) + m(L) + m(L + 1) + m(L + 2);                    // chemin restant après l'image k0
+    const v = Math.max(1e-9, (1.5 * m(k0) - 0.5 * m(k0 - 1)) / dtk);
+    const acc = Math.max(0, (m(k0) - m(k0 - 1)) / (dtk * dtk));
+    const s = acc > 1e-9 ? (-v + Math.sqrt(v * v + 2 * acc * R)) / acc : R / v;
+    if (!(s > 0 && s < 3 * dtk)) continue;
+    const tv = pts[k0] + s;
+    res.push({ t: c.t, raw: (c.t - tv) * 1000, y: best.y });
+  }
+  const med = median(res.map((r) => r.raw));
+  const mad = median(res.map((r) => Math.abs(r.raw - med))) || 0;
+  const lim = Math.max(3 * 1.4826 * mad, dt * 1000 * 0.75);
+  for (const r of res) r.ok = Math.abs(r.raw - med) <= lim;
+  const good = res.filter((r) => r.ok);
+  const mean = good.length ? good.reduce((a, r) => a + r.raw, 0) / good.length : NaN;
+  const sd = good.length > 1 ? Math.sqrt(good.reduce((a, r) => a + (r.raw - mean) ** 2, 0) / (good.length - 1)) : NaN;
+  const yMean = good.length ? good.reduce((a, r) => a + r.y, 0) / good.length : 0.5;
+  const air = 0.3 / 343 * 1000;                 // mains à environ 30 cm du téléphone
+  return {
+    claps: claps.length, found: res.length, used: good.length, raw: mean, sd,
+    precision: good.length > 1 ? sd / Math.sqrt(good.length) : NaN,
+    reference: mean - air, air, cameraFps: 1 / dt, centreY: yMean, items: res,
+  };
+}
+
 </script>
 <script>
 {
@@ -707,7 +828,7 @@ const parseRate = (s) => { const [a, b] = String(s).split('/').map(Number); retu
 const AW = 160;
 
 // ---------- Réglages gardés sur ce téléphone ----------
-const S = Object.assign({ mode: 'film', cad: '0', dist: 0, ref: 0 }, (() => { try { return JSON.parse(localStorage.getItem('synchro-tel') || '{}'); } catch (e) { return {}; } })());
+const S = Object.assign({ mode: 'film', cad: '0', dist: 0, ref: 0, refFps: 0 }, (() => { try { return JSON.parse(localStorage.getItem('synchro-tel') || '{}'); } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem('synchro-tel', JSON.stringify(S)); } catch (e) {} };
 let file = null, data = null, last = null;
 const series = [];   // prises de la série en cours
@@ -721,13 +842,49 @@ const distHelp = () => { $('#distHelp').textContent = S.dist > 0 ? `Correction d
 document.querySelectorAll('#mode button').forEach((b) => b.onclick = () => { S.mode = b.dataset.v; save(); applyMode(); recompute(); });
 $('#cad').value = S.cad; $('#cad').onchange = () => { S.cad = $('#cad').value; save(); recompute(); };
 $('#dist').value = S.dist; $('#dist').oninput = () => { S.dist = Math.max(0, parseFloat($('#dist').value) || 0); save(); distHelp(); recompute(); };
-$('#refMs').value = S.ref; $('#refMs').onchange = () => { S.ref = Math.round((parseFloat($('#refMs').value) || 0) * 10) / 10; save(); recompute(); };
-$('#refZero').onclick = () => { S.ref = 0; $('#refMs').value = 0; save(); recompute(); };
+const refInfo = () => { $('#refInfo').textContent = S.ref && S.refFps ? `Étalonnée avec des claps à ${Math.round(S.refFps)} i/s.` : ''; $('#refInfo').hidden = !(S.ref && S.refFps); };
+$('#refMs').value = S.ref; $('#refMs').onchange = () => { S.ref = Math.round((parseFloat($('#refMs').value) || 0) * 10) / 10; S.refFps = 0; save(); refInfo(); recompute(); };
+$('#refZero').onclick = () => { S.ref = 0; S.refFps = 0; $('#refMs').value = 0; save(); refInfo(); recompute(); };
 $('#refSave').onclick = () => {
   if (!last || last.mode !== 'film' || !isFinite(last.raw)) return;
-  S.ref = Math.round((last.raw - last.air) * 10) / 10; $('#refMs').value = S.ref; save(); recompute();
+  S.ref = Math.round((last.raw - last.air) * 10) / 10; S.refFps = 0; $('#refMs').value = S.ref; save(); refInfo(); recompute();
 };
-applyMode(); distHelp();
+applyMode(); distHelp(); refInfo();
+
+// ---------- Étalonnage par claps ----------
+let clap = null;
+const escH = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+$('#clapIn').onchange = async (e) => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  clap = null; $('#clapUse').hidden = true;
+  const box = $('#clapRes'); box.hidden = false; box.textContent = 'Lecture de la vidéo…';
+  $('#clapLbl').style.opacity = .5; $('#clapLbl').style.pointerEvents = 'none';
+  try {
+    const d = await decode(f, (txt, p) => { box.textContent = txt.replace('flashs', 'mains') + (p != null ? ' ' + Math.round(p * 100) + ' %' : ''); });
+    box.textContent = 'Calcul…'; await new Promise((r) => setTimeout(r, 30));
+    const c = computeClaps(d), w = [];
+    if (!c.used) { box.innerHTML = `<b>Aucun clap exploitable</b> (${c.claps} claps entendus). Mains bien visibles au centre de l'image, qui arrivent vite et restent jointes un instant après le clap.`; return; }
+    if (d.audioApprox) w.push('Son lu en mode approché par ce navigateur : le résultat peut être faux de quelques ms. Préférez une vidéo H.264 (« Le plus compatible »).');
+    if (c.used < 10) w.push(`Seulement ${c.used} claps retenus : refaites une prise d'une quinzaine de claps nets.`);
+    if (c.sd > 2) w.push(`Claps dispersés (écart ${nf(c.sd)} ms) : téléphone sur support, mains qui arrivent vite et restent immobiles après le contact.`);
+    if (Math.abs(c.centreY - 0.5) > 0.2) w.push(`Mains vers le ${c.centreY < 0.5 ? 'haut' : 'bas'} de l'image : recadrez-les au centre et recommencez.`);
+    if (c.cameraFps < 45) w.push(`Vidéo à ${Math.round(c.cameraFps)} i/s : 60 i/s est plus précis. Mesurez ensuite la mire avec le même réglage.`);
+    clap = c;
+    box.innerHTML = `<div style="font-size:18px;margin-bottom:4px">Décalage propre : <b style="color:var(--acc)">${sgn(c.reference)} ms</b></div>`
+      + `<span style="color:var(--mute)">${c.used} claps retenus sur ${c.claps} entendus · écart ${nf(c.sd)} ms · précision ±${nf(c.precision)} ms · ${Math.round(c.cameraFps)} i/s</span>`
+      + (w.length ? '<ol style="margin-top:8px">' + w.map((x) => `<li>${escH(x)}</li>`).join('') + '</ol>' : '<div style="margin-top:6px;color:#7bd88f">Étalonnage fiable.</div>');
+    $('#clapUse').hidden = false; $('#clapUse').textContent = `Utiliser comme référence (${sgn(Math.round(c.reference * 10) / 10)} ms)`;
+  } catch (err) {
+    box.innerHTML = '<b>Échec :</b> ' + escH(err && err.message ? err.message : String(err));
+  } finally { $('#clapLbl').style.opacity = ''; $('#clapLbl').style.pointerEvents = ''; }
+};
+$('#clapUse').onclick = () => {
+  if (!clap) return;
+  S.ref = Math.round(clap.reference * 10) / 10; S.refFps = Math.round(clap.cameraFps * 100) / 100; S.mode = 'film';
+  $('#refMs').value = S.ref; save(); applyMode(); refInfo(); recompute();
+  $('#clapUse').hidden = true; $('#clapRes').innerHTML += '<div style="margin-top:6px"><b>Référence enregistrée</b> sur ce téléphone.</div>';
+};
 
 const opts = () => ({ mode: S.mode, cadence: S.cad === '0' ? 0 : parseRate(S.cad), distance: S.mode === 'film' ? S.dist : 0, reference: S.mode === 'film' ? S.ref : 0 });
 function recompute() { if (data) { last = compute(data, opts()); if (series[0] && isFinite(last.raw)) Object.assign(series[0], { mode: last.mode, raw: last.raw, frameCorr: last.frameCorr }); show(last); } }
@@ -745,7 +902,7 @@ function renderSeries() {
 $('#serieNew').onclick = () => { series.splice(1); renderSeries(); };
 
 // ---------- Choix de la vidéo ----------
-for (const id of ['#camIn', '#fileIn']) $(id).onchange = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) run(f); };
+$('#fileIn').onchange = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) run(f); };
 $('#again').onclick = () => file && run(file);
 
 let stage = '';
@@ -1070,7 +1227,8 @@ function show(r) {
     if (r.cadenceAuto && r.cadenceConfidence < 2.5) w.push(['', 'Cadence de la mire incertaine : choisissez-la dans les réglages.']);
     if (data && data.playback) w.push(['info', 'Vidéo lue en temps réel (format non décodable directement) : précision un peu moindre.']);
     if (data && data.audioApprox && r.mode === 'direct') w.push(['info', 'Le son a été décodé sans horodatage précis : en mode direct, quelques ms d\'écart sont possibles.']);
-    if (r.mode === 'film' && !r.reference && !r.looksDirect) w.push(['info', 'Aucune référence pour ce téléphone : le résultat inclut son petit décalage propre (souvent 10 à 30 ms). Voir Réglages.']);
+    if (r.mode === 'film' && !r.reference && !r.looksDirect) w.push(['info', 'Aucune référence pour ce téléphone : le résultat inclut son petit décalage propre (souvent 10 à 30 ms). Étalonnez-le une fois avec des claps (section « Étalonner ce téléphone »).']);
+    if (r.mode === 'film' && r.reference && S.refFps && r.cameraFps && Math.abs(S.refFps - r.cameraFps) > 2) w.push(['', `Référence étalonnée à ${Math.round(S.refFps)} i/s, mais cette vidéo est à ${Math.round(r.cameraFps)} i/s : filmez avec le même réglage, ou refaites l'étalonnage.`]);
     if (r.mode === 'film' && !(r.air > 0) && !r.looksDirect) w.push(['info', 'Distance enceinte → téléphone non indiquée : le trajet du son (2,9 ms par mètre) est compté dans le résultat.']);
   }
   $('#warn').innerHTML = w.map(([c, t]) => `<div class="${c}"><span>${t}</span></div>`).join('');
@@ -1141,6 +1299,5 @@ ro.observe($('#result'));
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
-<script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Synchro — fonctionnement hors connexion.
 // Changer VERSION à chaque mise à jour des fichiers pour que les téléphones prennent la nouvelle version.
-const VERSION = 'synchro-v1.0.5';
+const VERSION = 'synchro-v1.0.6';
 const FILES = ['./', './index.html', './mp4box.all.min.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
